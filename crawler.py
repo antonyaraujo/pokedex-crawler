@@ -7,6 +7,7 @@ from pathlib import Path
 import aiohttp
 from bs4 import BeautifulSoup
 from parser import parse_pokemon
+from pokeapi import fetch_pokemon, species_slug
 from pokeTypes import Pokemon, BaseStats, Evolution, Ability
 from storage import save_json as storage_save_json
 import logging
@@ -51,6 +52,16 @@ async def _fetch_and_parse(name: str, session: aiohttp.ClientSession) -> Pokemon
         soup = BeautifulSoup(text, "html.parser")
         pokemon = await parse_pokemon(soup)
         return pokemon
+    except aiohttp.ClientResponseError as exc:
+        if exc.status == 403:
+            logger.warning("Bulbapedia returned HTTP 403 for %s; querying PokéAPI.", name)
+            try:
+                return await fetch_pokemon(name, session)
+            except Exception as fallback_error:
+                logger.error("PokéAPI lookup failed for %s: %s", name, fallback_error)
+        else:
+            logger.error("Error to fetch %s (url=%s): %s", name, url, exc)
+        return None
     except Exception as exc:
         logger.error("Error to fetch/parse %s (url=%s): %s", name, url, exc)
         return None
@@ -64,7 +75,7 @@ def _print_search_results(requested_names: list[str], existing_by_name: Dict[str
     results = []
     print("\n=== Search Results ===")
     for name in requested_names:
-        key = name.lower()
+        key = species_slug(name)
         if key in fetched_by_requested:
             pokemon = fetched_by_requested[key]
             source = "crawler"
@@ -109,11 +120,11 @@ def crawl(names: list[str]):
 
     print(f"Starting search for: {', '.join(names)}")
     existing = get_pokemons(Path('pokemons.json'))
-    existing_by_name = {p.name.lower(): p for p in existing}
-    to_fetch = [name for name in names if name.lower() not in existing_by_name]
+    existing_by_name = {species_slug(p.name): p for p in existing}
+    to_fetch = [name for name in names if species_slug(name) not in existing_by_name]
 
     if existing_by_name:
-        existing_matches = [name for name in names if name.lower() in existing_by_name]
+        existing_matches = [name for name in names if species_slug(name) in existing_by_name]
         if existing_matches:
             print(f"Already present in JSON: {', '.join(existing_matches)}")
 
@@ -124,7 +135,7 @@ def crawl(names: list[str]):
 
     print(f"Searching for {len(to_fetch)} new Pokémon via crawler: {', '.join(to_fetch)}")
     results = asyncio.run(_run_all(to_fetch, concurrency=5))
-    fetched_by_requested = {to_fetch[i].lower(): p for i, p in enumerate(results) if p}
+    fetched_by_requested = {species_slug(name): p for name, p in zip(to_fetch, results) if p}
     new_pokemons = [p for p in results if p]
 
     if not new_pokemons:
@@ -134,9 +145,10 @@ def crawl(names: list[str]):
 
     added = 0
     for p in new_pokemons:
-        if p.name.lower() not in existing_by_name:
+        key = species_slug(p.name)
+        if key not in existing_by_name:
             existing.append(p)
-            existing_by_name[p.name.lower()] = p
+            existing_by_name[key] = p
             added += 1
         else:
             logger.info(f"Pokémon {p.name} already exists — skipping save.")

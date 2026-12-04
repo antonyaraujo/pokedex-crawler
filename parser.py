@@ -37,11 +37,16 @@ async def parse_pokemon(soup: BeautifulSoup) -> Pokemon:
     
     ## If the pokemon has an image URL, we try to download it and save the local path in the pokemon object. If the download fails, we log the error and keep the image_path as None.
     if pokemon.image_path:
-        connector = aiohttp.TCPConnector(limit=CONCURRENCY)
-        async with aiohttp.ClientSession(connector=connector) as session:
-            await download_image(session, pokemon.image_path, OUTPUT_DIR / f"{pokemon.name}.png")
-        local_path = f"src/images/{pokemon.name}.png"
-        pokemon.image_path = local_path
+        destination = OUTPUT_DIR / f"{pokemon.name.replace(':', '')}.png"
+        try:
+            connector = aiohttp.TCPConnector(limit=CONCURRENCY)
+            async with aiohttp.ClientSession(connector=connector) as session:
+                await download_image(session, pokemon.image_path, destination)
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as exc:
+            logger.warning("Could not save Bulbapedia image for %s: %s", pokemon.name, exc)
+            pokemon.image_path = None
+        else:
+            pokemon.image_path = destination.as_posix()
 
     logger.info("Parsed Pokémon: %s (National #%d)", pokemon.name, pokemon.national_number)
     logger.debug("Details: %s", pokemon)
@@ -377,6 +382,8 @@ async def download_image(session: aiohttp.ClientSession, url: str, dest: Path) -
             logger.info("Image saved in %s", dest)
             return dest
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+            if isinstance(exc, aiohttp.ClientResponseError) and exc.status < 500 and exc.status != 429:
+                raise
             wait = BACKOFF_BASE ** attempt
             logger.warning("Image download failed (attempt %d): %s", attempt + 1, exc)
             if attempt < MAX_RETRIES - 1:

@@ -4,6 +4,7 @@ from fastapi import FastAPI, Query, HTTPException
 
 # Importing utility functions from their original files
 from crawler import crawl, get_pokemons, pokemon_to_dict
+from pokeapi import species_slug
 from storage import save_json
 
 app = FastAPI(
@@ -36,10 +37,10 @@ async def trigger_crawler(
     
     # Filters and converts to a dictionary only the Pokémon requested in this request
     pokemon_results = []
-    requested_names_lower = [n.lower() for n in name_list]
+    requested_slugs = {species_slug(name) for name in name_list}
     
     for poke in updated_list:
-        if poke.name.lower() in requested_names_lower:
+        if species_slug(poke.name) in requested_slugs:
             pokemon_results.append(pokemon_to_dict(poke))
             
     return {
