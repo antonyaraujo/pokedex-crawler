@@ -9,7 +9,9 @@ from storage import save_json
 
 app = FastAPI(
     title="PokeCrawler API",
-    description="API to search, list, and manage Pokémon locally"
+    description="API to search, list, and manage Pokémon locally",
+    # Skip the native OpenTelemetry logger that fails during ASGI setup on Render.
+    telemetry={"logs": False},
 )
 
 # JSON file path defined in your scripts
