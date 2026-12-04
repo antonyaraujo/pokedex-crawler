@@ -14,6 +14,11 @@ import logging
 logger = logging.getLogger(__name__)
 pokemons = []
 
+# Identify this crawler when requesting pages from Bulbapedia.
+HEADERS = {
+    "User-Agent": "PokeCrawler/1.0 (https://github.com/antonyaraujo/pokedex-crawler)"
+}
+
 ## Gets the HTML soup and returns a Pokemon object with all the data filled in. 
 # Each field of the pokemon object is filled by a specific function that extracts the data from the soup.
 async def _fetch_and_parse(name: str, session: aiohttp.ClientSession) -> Pokemon | None:
@@ -36,7 +41,11 @@ async def _fetch_and_parse(name: str, session: aiohttp.ClientSession) -> Pokemon
     url = f"https://bulbapedia.bulbagarden.net/wiki/{page}"
 
     try:
-        async with session.get(url, timeout=aiohttp.ClientTimeout(total=20)) as resp:
+        async with session.get(
+            url,
+            headers=HEADERS,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as resp:
             resp.raise_for_status()
             text = await resp.text()
         soup = BeautifulSoup(text, "html.parser")
@@ -232,6 +241,6 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     names = _parse_cli_names(args)
     if not names:
-        logger.info("Example: python crawler.py Pikachu 'Mr. Mime' 'Farfetch\'d'")
+        logger.info("Example: python crawler.py Pikachu 'Mr. Mime' 'Farfetch\\'d'")
     else:
         crawl(names)
