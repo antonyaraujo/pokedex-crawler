@@ -2,7 +2,7 @@
 
 Um crawler assíncrono que extrai dados detalhados de Pokémons a partir da [Bulbapedia](https://bulbapedia.bulbagarden.net), realizando parsing do HTML e exportando as informações em formato JSON estruturado.
 
-Quando a Bulbapedia responde com HTTP 403 na página de um Pokémon, o crawler consulta a [PokéAPI](https://pokeapi.co/docs/v2) para obter os dados da forma padrão da espécie. Se a imagem estiver indisponível, os dados ainda são salvos e `image_path` fica como `null`.
+Se a Bulbapedia responder com HTTP 403 na página de um Pokémon, o crawler registra a falha. Se apenas a imagem estiver indisponível, os dados ainda são salvos e `image_path` fica como `null`.
 
 ---
 
